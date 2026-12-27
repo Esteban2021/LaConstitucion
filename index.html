@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Me sé la Constitución</title>
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;800&family=Source+Sans+3:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f3f5fa;--card:#fff;--ink:#172348;--line:#c8cfe2;--acc:#2f49b0;--on:#fff;--ok:#187a4b;--no:#b3263e}
+@media(prefers-color-scheme:dark){:root{--bg:#101528;--card:#1a2140;--ink:#e8ecfa;--line:#3a4472;--acc:#9db0ff;--on:#101528;--ok:#62d39b;--no:#ff8b9c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 'Source Sans 3',system-ui,sans-serif}
+main{max-width:36rem;margin:auto;padding:1rem}
+h1,h2{font-family:Bitter,Georgia,serif;line-height:1.2}
+h1{font-size:1.7rem;margin:.5rem 0}
+h2{font-size:1.35rem}
+#hud{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font-weight:700;border-bottom:4px double var(--line);padding-bottom:.5rem}
+button,input{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:8px;padding:.7rem 1rem;width:100%;margin:.3rem 0;text-align:left;cursor:pointer}
+button:hover:enabled{border-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.main{background:var(--acc);border-color:var(--acc);color:var(--on);text-align:center;font-weight:700}
+.ok{border-color:var(--ok);color:var(--ok);font-weight:700}
+.no{border-color:var(--no);color:var(--no);font-weight:700}
+table{width:100%;border-collapse:collapse}
+td{padding:.4rem .3rem;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Me sé la Constitución</h1>
+<div id="hud" aria-live="polite"></div>
+<div id="app"></div>
+</main>
+<script>
+const T=[["Preliminar","Título preliminar",1,9],["I","Derechos y deberes fundamentales",10,55],["II","La Corona",56,65],["III","Cortes Generales",66,96],["IV","Gobierno y Administración",97,107],["V","Gobierno y Cortes",108,116],["VI","Poder Judicial",117,127],["VII","Economía y Hacienda",128,136],["VIII","Organización territorial",137,158],["IX","Tribunal Constitucional",159,165],["X","Reforma constitucional",166,169]];
+// [pregunta, respuesta, alternativas]
+const D=[
+["¿Cuántos artículos tiene la Constitución?","169",["159","165","179"]],
+["¿Cuántas disposiciones adicionales tiene?","4",["1","5","9"]],
+["¿Cuántas disposiciones transitorias tiene?","9",["4","7","10"]],
+["¿Cuántas disposiciones derogatorias tiene?","1",["2","3","4"]],
+["¿Cuántas disposiciones finales tiene?","1",["2","4","9"]],
+["¿Cuándo se aprobó en referéndum?","6-12-1978",["29-12-1978","15-6-1977","6-12-1979"]],
+["¿Cuándo entró en vigor?","29-12-1978",["6-12-1978","1-1-1979","27-12-1979"]],
+["¿Cuántas reformas se han hecho?","4",["2","3","5"]],
+["¿En qué año se reformó el art. 13.2?","1992",["2011","2024","2026"]],
+["¿En qué año se reformó el art. 135?","2011",["1992","2024","2026"]],
+["¿En qué año se reformó el art. 49?","2024",["1992","2011","2026"]],
+["¿En qué año se reformó el art. 69.3?","2026",["1992","2011","2024"]],
+["¿Qué artículo regula la vía agravada de reforma?","168",["166","167","169"]],
+["¿Cuál de estos solo se reforma por la vía agravada?","Título preliminar",["Título III","Título IX","Título X"]],
+["¿Qué parte del Título I está protegida por la vía agravada?","Sección 1.ª (arts. 15–29)",["Todo el Título I (arts. 10–55)","Arts. 10–14","Arts. 30–38"]],
+["¿Qué título, además del preliminar, está protegido entero por la vía agravada?","II, La Corona",["III, Cortes Generales","IX, Tribunal Constitucional","X, Reforma constitucional"]]];
+const IDS=[...T.map((_,i)=>"t"+i),...D.map((_,i)=>"d"+i)];
+const LV=["Ciudadano","Concejal","Diputado","Ministro","Padre o madre de la Constitución"];
+
+let S={xp:0,best:0,fail:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem("ce78")))}catch(e){}
+const save=()=>{try{localStorage.setItem("ce78",JSON.stringify(S))}catch(e){}};
+
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const level=()=>Math.min(4,Math.floor(S.xp/250));
+const nom=i=>i?"Título "+T[i][0]:"Título preliminar";
+const rango=i=>T[i][2]+"–"+T[i][3];
+let lives,streak,deck,wait,only,last;
+
+function el(tag,text,parent=$("app"),cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
+function hud(){$("hud").textContent="";[lives===undefined?"":"❤️".repeat(lives),"Puntos: "+S.xp,"Racha: "+(streak||0)+" (récord "+S.best+")","Nivel "+(level()+1)+": "+LV[level()]].forEach(t=>t&&el("span",t,$("hud")))}
+
+function menu(){
+  lives=undefined;streak=0;hud();$("app").textContent="";
+  el("p","Tienes 3 vidas. Lo que falles volverá a salir hasta que lo aciertes dos veces. Cada 250 puntos subes de nivel y tendrás que escribir más respuestas.");
+  el("button","Jugar partida",undefined,"main").onclick=()=>start(false);
+  const n=Object.keys(S.fail).length;
+  if(n)el("button","Repasar mis fallos ("+n+")").onclick=()=>start(true);
+  el("button","Estudiar la tabla").onclick=study;
+  el("button","Borrar mi progreso").onclick=e=>{const b=e.target;if(b.dataset.sure){S={xp:0,best:0,fail:{}};save();menu()}else{b.dataset.sure=1;b.textContent="Pulsa otra vez para borrar todo"}};
+}
+function study(){
+  $("app").textContent="";
+  const tb=el("table","");
+  T.forEach((t,i)=>{const r=el("tr","",tb);el("td",t[0],r);el("td",t[1]+([0,2].includes(i)?" 🔒":i==1?" 🔒 (solo arts. 15–29)":""),r);el("td",rango(i),r)});
+  el("p","🔒 Vía agravada (art. 168). 169 artículos, 4 disposiciones adicionales, 9 transitorias, 1 derogatoria y 1 final. Referéndum: 6-12-1978. En vigor: 29-12-1978. Reformas: 13.2 (1992), 135 (2011), 49 (2024) y 69.3 (2026).");
+  el("button","Volver",undefined,"main").onclick=menu;
+}
+function start(review){
+  only=review;lives=3;streak=0;deck=[];last=null;
+  wait=Object.keys(S.fail).map((id,i)=>({id,in:i}));
+  next();
+}
+function pick(){
+  wait.forEach(w=>w.in--);
+  let k=wait.findIndex(w=>w.in<=0&&w.id!==last);
+  if(k<0&&only)k=wait.length?0:-1;
+  if(k>=0)return wait.splice(k,1)[0].id;
+  if(only)return null;
+  if(!deck.length)deck=mix(IDS);
+  return deck.pop();
+}
+// Devuelve {q, a, opts} o {q, a, check} si hay que escribir
+function make(id){
+  const i=+id.slice(1),write=Math.random()<level()*.2;
+  if(id[0]=="d"){const[q,a,o]=D[i];return{q,a,opts:[a,...o]}}
+  const others=mix(T.map((_,j)=>j).filter(j=>j!=i)).slice(0,3);
+  const opts=f=>[i,...others].map(f);
+  const nums=s=>(s.match(/\d+/g)||[]).join("-");
+  const art=T[i][2]+rnd(T[i][3]-T[i][2]+1);
+  const types=[
+    {q:"¿Qué artículos abarca el "+nom(i)+"?",a:rango(i),opts:opts(rango),check:v=>nums(v)==T[i][2]+"-"+T[i][3],tip:"Escribe así: 10-55"},
+    {q:"¿En qué título está el artículo "+art+"?",a:nom(i),opts:opts(nom),check:v=>{v=v.toUpperCase().replace(/T[IÍ]TULO/,"").trim();return i?v==T[i][0]||v==String(i):["PRE","PRELIMINAR","0"].includes(v)},tip:"Escribe el número: III, 3 o preliminar"}
+  ];
+  if(i){
+    types.push({q:"¿De qué trata el "+nom(i)+"?",a:T[i][1],opts:[i,...others.map(j=>j||(i%10)+1)].map(j=>T[j][1])},
+      {q:"¿Qué número de título es «"+T[i][1]+"»?",a:nom(i),opts:opts(nom)},
+      {q:"«"+T[i][1]+"»: ¿qué artículos abarca?",a:rango(i),opts:opts(rango),check:types[0].check,tip:"Escribe así: 10-55"});
+    if(i<10)types.push({q:"¿Qué viene justo después del "+nom(i)+"?",a:T[i+1][1],opts:[...new Set([i+1,...others,i])].filter((j,n)=>j&&(n==0||j!=i+1)).slice(0,4).map(j=>T[j][1])});
+  }
+  const usable=write?types.filter(t=>t.check):types;
+  const x=usable[rnd(usable.length)];
+  if(write)delete x.opts;else delete x.check;
+  return x;
+}
+function next(){
+  if(!lives)return end("Sin vidas");
+  const id=pick();
+  if(!id)return end("¡Fallos repasados!");
+  last=id;hud();$("app").textContent="";
+  const x=make(id);
+  el("h2",x.q);
+  if(x.opts){
+    const bs=mix([...new Set(x.opts)]).map(o=>{const b=el("button",o);b.onclick=()=>{bs.forEach(c=>{c.disabled=true;if(c.textContent==x.a)c.className="ok"});if(o!=x.a)b.className="no";answer(id,o==x.a,x.a)};return b});
+  }else{
+    const inp=el("input","");inp.placeholder=x.tip;inp.setAttribute("aria-label",x.tip);
+    const b=el("button","Comprobar",undefined,"main");
+    b.onclick=()=>{if(!inp.value.trim())return;inp.disabled=true;b.remove();const ok=x.check(inp.value);inp.className=ok?"ok":"no";answer(id,ok,x.a)};
+    inp.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();b.click()}};
+    inp.focus();
+  }
+}
+function answer(id,ok,a){
+  const before=level();
+  let msg;
+  if(ok){
+    streak++;S.best=Math.max(S.best,streak);
+    const p=10+Math.min(streak-1,5)*2;S.xp+=p;
+    if(S.fail[id]&&!--S.fail[id])delete S.fail[id];
+    else if(S.fail[id])wait.push({id,in:4});
+    msg="¡Correcto! +"+p+" puntos";
+  }else{
+    streak=0;lives--;S.fail[id]=2;wait.push({id,in:3});
+    msg="No. La respuesta es: "+a;
+  }
+  if(level()>before)msg+=". ¡Subes a "+LV[level()]+"!";
+  save();hud();
+  el("p",msg,undefined,ok?"ok":"no").setAttribute("role","status");
+  const b=el("button","Siguiente",undefined,"main");b.onclick=next;b.focus();
+}
+function end(title){
+  hud();$("app").textContent="";
+  el("h2",title);
+  el("p","Te quedan "+Object.keys(S.fail).length+" conceptos por repasar.");
+  el("button","Volver al inicio",undefined,"main").onclick=menu;
+}
+menu();
+</script>
+</body>
+</html>
