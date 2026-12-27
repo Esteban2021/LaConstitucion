@@ -21,6 +21,9 @@ button:hover:enabled{border-color:var(--acc)}
 .main{background:var(--acc);border-color:var(--acc);color:var(--on);text-align:center;font-weight:700}
 .ok{border-color:var(--ok);color:var(--ok);font-weight:700}
 .no{border-color:var(--no);color:var(--no);font-weight:700}
+.cols{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:.4rem}
+.cols button{padding:.5rem .3rem;font-size:.9rem;min-height:4.2rem;text-align:center;overflow-wrap:anywhere}
+.cols .sel{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
 table{width:100%;border-collapse:collapse}
 td{padding:.4rem .3rem;border-bottom:1px solid var(--line);vertical-align:top}
 td:last-child{text-align:right;white-space:nowrap}
@@ -74,6 +77,7 @@ function menu(){
   lives=undefined;streak=0;hud();$("app").textContent="";
   el("p","Tienes 3 vidas. Lo que falles volverá a salir hasta que lo aciertes dos veces. Cada 250 puntos subes de nivel y tendrás que escribir más respuestas.");
   el("button","Jugar partida",undefined,"main").onclick=()=>start(false);
+  el("button","Unir títulos, contenido y artículos",undefined,"main").onclick=()=>{lives=3;streak=0;match(mix(T.map((_,i)=>i)))};
   const n=Object.keys(S.fail).length;
   if(n)el("button","Repasar mis fallos ("+n+")").onclick=()=>start(true);
   el("button","Estudiar la tabla").onclick=study;
@@ -85,6 +89,54 @@ function study(){
   T.forEach((t,i)=>{const r=el("tr","",tb);el("td",t[0],r);el("td",t[1]+([0,2].includes(i)?" 🔒":i==1?" 🔒 (solo arts. 15–29)":""),r);el("td",rango(i),r)});
   el("p","🔒 Vía agravada (art. 168). 169 artículos, 4 disposiciones adicionales, 9 transitorias, 1 derogatoria y 1 final. Referéndum: 6-12-1978. En vigor: 29-12-1978. Reformas: 13.2 (1992), 135 (2011), 49 (2024) y 69.3 (2026).");
   el("button","Volver",undefined,"main").onclick=menu;
+}
+function match(queue){
+  hud();$("app").textContent="";
+  const round=queue.slice(0,4),rest=queue.slice(4);
+  let sel=[],left=round.length;
+  el("h2","Une cada título con su contenido y sus artículos");
+  el("p","Toca una casilla de cada columna. Quedan "+queue.length+" títulos.");
+  const grid=el("div","",undefined,"cols");
+  const text=[i=>nom(i),i=>i?T[i][1]:"Los cimientos",i=>"Arts. "+rango(i)];
+  const msg=el("p","");msg.setAttribute("role","status");
+  text.forEach((f,c)=>{
+    const col=el("div","",grid);
+    mix(round).forEach(i=>{
+      const b=el("button",f(i),col);
+      b.setAttribute("aria-pressed","false");
+      b.onclick=()=>{
+        const mark=(x,on)=>{x.classList.toggle("sel",on);x.setAttribute("aria-pressed",on)};
+        const old=sel[c];
+        if(old)mark(old.b,false);
+        if(old&&old.b===b){delete sel[c];return}
+        sel[c]={b,i};mark(b,true);
+        if(sel.filter(Boolean).length<3)return;
+        const trio=sel;sel=[];
+        trio.forEach(x=>mark(x.b,false));
+        // La pareja mayoritaria indica qué título se estaba intentando unir
+        const ids=trio.map(x=>x.i),ok=ids.every(x=>x===ids[0]);
+        const t=ids[1]===ids[2]?ids[1]:ids[0],id="t"+t,before=level();
+        if(ok){
+          streak++;S.best=Math.max(S.best,streak);
+          const pts=10+Math.min(streak-1,5)*2;S.xp+=pts;
+          if(S.fail[id]&&!--S.fail[id])delete S.fail[id];
+          trio.forEach(x=>{x.b.disabled=true;x.b.classList.add("ok")});
+          left--;msg.textContent="¡Correcto! +"+pts+" puntos";msg.className="ok";
+        }else{
+          streak=0;lives--;S.fail[id]=2;
+          msg.textContent="No coinciden. Prueba otra vez.";msg.className="no";
+        }
+        if(level()>before)msg.textContent+=" ¡Subes a "+LV[level()]+"!";
+        save();hud();
+        if(!lives){
+          grid.querySelectorAll("button").forEach(x=>x.disabled=true);
+          el("button","Ver resultado",undefined,"main").onclick=()=>end("Sin vidas");
+        }else if(!left){
+          el("button",rest.length?"Siguiente ronda":"Ver resultado",undefined,"main").onclick=()=>rest.length?match(rest):end("¡Los 11 títulos unidos!");
+        }
+      };
+    });
+  });
 }
 function start(review){
   only=review;lives=3;streak=0;deck=[];last=null;
