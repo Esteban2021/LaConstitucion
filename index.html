@@ -68,7 +68,7 @@ const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]
 const level=()=>Math.min(4,Math.floor(S.xp/250));
 const nom=i=>i?"Título "+T[i][0]:"Título preliminar";
 const rango=i=>T[i][2]+"–"+T[i][3];
-let lives,streak,deck,wait,only,last;
+let lives,streak,deck,wait,only,last,num;
 
 function el(tag,text,parent=$("app"),cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
 function hud(){$("hud").textContent="";[lives===undefined?"":"❤️".repeat(lives),"Puntos: "+S.xp,"Racha: "+(streak||0)+" (récord "+S.best+")","Nivel "+(level()+1)+": "+LV[level()]].forEach(t=>t&&el("span",t,$("hud")))}
@@ -78,6 +78,7 @@ function menu(){
   el("p","Tienes 3 vidas. Lo que falles volverá a salir hasta que lo aciertes dos veces. Cada 250 puntos subes de nivel y tendrás que escribir más respuestas.");
   el("button","Jugar partida",undefined,"main").onclick=()=>start(false);
   el("button","Unir títulos, contenido y artículos",undefined,"main").onclick=()=>{lives=3;streak=0;match(mix(T.map((_,i)=>i)))};
+  el("button","Escribir los artículos",undefined,"main").onclick=()=>start(false,true);
   const n=Object.keys(S.fail).length;
   if(n)el("button","Repasar mis fallos ("+n+")").onclick=()=>start(true);
   el("button","Estudiar la tabla").onclick=study;
@@ -138,9 +139,9 @@ function match(queue){
     });
   });
 }
-function start(review){
-  only=review;lives=3;streak=0;deck=[];last=null;
-  wait=Object.keys(S.fail).map((id,i)=>({id,in:i}));
+function start(review,writing){
+  only=review;num=!!writing;lives=3;streak=0;deck=[];last=null;
+  wait=Object.keys(S.fail).filter(id=>!num||id[0]=="t").map((id,i)=>({id,in:i}));
   next();
 }
 function pick(){
@@ -149,8 +150,22 @@ function pick(){
   if(k<0&&only)k=wait.length?0:-1;
   if(k>=0)return wait.splice(k,1)[0].id;
   if(only)return null;
-  if(!deck.length)deck=mix(IDS);
+  if(!deck.length)deck=mix(num?IDS.filter(id=>id[0]=="t"):IDS);
   return deck.pop();
+}
+// Preguntas del modo escrito: siempre se responde con números
+function makeNum(id){
+  const i=+id.slice(1),[, ,a,b]=T[i];
+  const name=nom(i)+(i?" ("+T[i][1]+")":"");
+  const one=(q,n)=>({q,a:String(n),tip:"Escribe el número",check:v=>v.trim().replace(/^art(ículo|\.)?\s*/i,"")===String(n)});
+  const range=q=>({q,a:rango(i),tip:"Escribe así: 10-55",check:v=>(v.match(/\d+/g)||[]).join("-")===a+"-"+b});
+  const list=[
+    one("¿Cuál es el primer artículo del "+name+"?",a),
+    one("¿Cuál es el último artículo del "+name+"?",b),
+    one("¿Cuántos artículos tiene el "+name+"?",b-a+1),
+    range("Escribe el rango del "+name)
+  ];
+  return list[rnd(list.length)];
 }
 // Devuelve {q, a, opts} o {q, a, check} si hay que escribir
 function make(id){
@@ -180,7 +195,7 @@ function next(){
   const id=pick();
   if(!id)return end("¡Fallos repasados!");
   last=id;hud();$("app").textContent="";
-  const x=make(id);
+  const x=num?makeNum(id):make(id);
   el("h2",x.q);
   if(x.opts){
     const bs=mix([...new Set(x.opts)]).map(o=>{const b=el("button",o);b.onclick=()=>{bs.forEach(c=>{c.disabled=true;if(c.textContent==x.a)c.className="ok"});if(o!=x.a)b.className="no";answer(id,o==x.a,x.a)};return b});
