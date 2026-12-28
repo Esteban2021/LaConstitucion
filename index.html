@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
 <title>Me sé la Constitución</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;800&family=Source+Sans+3:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:#f3f5fa;--card:#fff;--ink:#172348;--line:#c8cfe2;--acc:#2f49b0;--on:#fff;--ok:#187a4b;--no:#b3263e}
@@ -69,17 +69,22 @@ const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]
 const level=()=>Math.min(4,Math.floor(S.xp/250));
 const nom=i=>i?"Título "+T[i][0]:"Título preliminar";
 const rango=i=>T[i][2]+"–"+T[i][3];
-let lives,streak,deck,wait,only,last,num;
+let lives,streak,deck,wait,only,last,num,total,asked,done=0,hits=0,misses=[],question;
 
 function el(tag,text,parent=$("app"),cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
 function hud(){$("hud").textContent="";[lives===undefined?"":"❤️".repeat(lives),"Puntos: "+S.xp,"Racha: "+(streak||0)+" (récord "+S.best+")","Nivel "+(level()+1)+": "+LV[level()]].forEach(t=>t&&el("span",t,$("hud")))}
 
 function menu(){
-  lives=undefined;streak=0;hud();$("app").textContent="";
+  lives=undefined;streak=0;num=false;done=0;hits=0;misses=[];hud();$("app").textContent="";
   el("p","Tienes 3 vidas. Lo que falles volverá a salir hasta que lo aciertes dos veces. Cada 250 puntos subes de nivel y tendrás que escribir más respuestas.");
   el("button","Jugar partida",undefined,"main").onclick=()=>start(false);
   el("button","Unir títulos, contenido y artículos",undefined,"main").onclick=()=>{lives=3;streak=0;match(mix(T.map((_,i)=>i)))};
-  el("button","Escribir los artículos",undefined,"main").onclick=()=>start(false,true);
+  el("button","Escribir los artículos",undefined,"main").onclick=()=>{
+    $("app").textContent="";
+    el("h2","¿Cuántas preguntas quieres?");
+    [10,20,40].forEach(n=>el("button",n+" preguntas",undefined,"main").onclick=()=>start(false,true,n));
+    el("button","Volver").onclick=menu;
+  };
   const n=Object.keys(S.fail).length;
   if(n)el("button","Repasar mis fallos ("+n+")").onclick=()=>start(true);
   el("button","Estudiar la tabla").onclick=study;
@@ -140,7 +145,8 @@ function match(queue){
     });
   });
 }
-function start(review,writing){
+function start(review,writing,n){
+  total=n||0;asked=0;done=0;hits=0;misses=[];
   only=review;num=!!writing;lives=3;streak=0;deck=[];last=null;
   wait=Object.keys(S.fail).filter(id=>!num||id[0]=="t").map((id,i)=>({id,in:i}));
   next();
@@ -193,10 +199,13 @@ function make(id){
 }
 function next(){
   if(!lives)return end("Sin vidas");
+  if(total&&asked>=total)return end("¡Ronda completada!");
   const id=pick();
   if(!id)return end("¡Fallos repasados!");
   last=id;hud();$("app").textContent="";
   const x=num?makeNum(id):make(id);
+  asked++;question=x.q;
+  if(num)el("p",total?"Pregunta "+asked+" de "+total:"Repaso: pregunta "+asked);
   el("h2",x.q);
   if(x.opts){
     const bs=mix([...new Set(x.opts)]).map(o=>{const b=el("button",o);b.onclick=()=>{bs.forEach(c=>{c.disabled=true;if(c.textContent==x.a)c.className="ok"});if(o!=x.a)b.className="no";answer(id,o==x.a,x.a)};return b});
@@ -207,10 +216,12 @@ function next(){
     inp.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();b.click()}};
     inp.focus();
   }
+  if(num)el("button","Terminar y ver fallos").onclick=()=>end("Partida terminada");
 }
 function answer(id,ok,a){
   const before=level();
   let msg;
+  done++;if(ok)hits++;else misses.push(question+" → "+a);
   if(ok){
     streak++;S.best=Math.max(S.best,streak);
     const p=10+Math.min(streak-1,5)*2;S.xp+=p;
@@ -224,12 +235,19 @@ function answer(id,ok,a){
   if(level()>before)msg+=". ¡Subes a "+LV[level()]+"!";
   save();hud();
   el("p",msg,undefined,ok?"ok":"no").setAttribute("role","status");
-  const b=el("button","Siguiente",undefined,"main");b.onclick=next;b.focus();
+  const b=el("button","Siguiente",undefined,"main");b.onclick=next;
+  const quit=num&&[...$("app").querySelectorAll("button")].find(x=>x.textContent.startsWith("Terminar"));
+  if(quit)$("app").append(quit);
+  b.focus();
 }
 function end(title){
   hud();$("app").textContent="";
   el("h2",title);
-  el("p","Te quedan "+Object.keys(S.fail).length+" conceptos por repasar.");
+  if(done)el("p","Aciertos: "+hits+" de "+done);
+  if(misses.length){el("p","Tus fallos en esta partida:");const ul=el("ul","");misses.forEach(m=>el("li",m,ul))}
+  const n=Object.keys(S.fail).filter(id=>!num||id[0]=="t").length,w=num;
+  el("p","Te quedan "+n+" conceptos por repasar.");
+  if(n)el("button","Repasar mis fallos",undefined,"main").onclick=()=>start(true,w);
   el("button","Volver al inicio",undefined,"main").onclick=menu;
 }
 menu();
